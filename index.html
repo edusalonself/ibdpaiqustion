@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IB Math AI SL — Test Paper Generator</title>
+<style>
+  :root {
+    --bg: #f5f7fa;
+    --panel: #ffffff;
+    --border: #e1e5eb;
+    --text: #222;
+    --muted: #666;
+    --accent: #3b82f6;
+    --accent-dark: #2563eb;
+    --green: #10b981;
+    --red: #ef4444;
+    --orange: #f59e0b;
+    --t1: #ef4444;
+    --t2: #f59e0b;
+    --t3: #10b981;
+    --t4: #3b82f6;
+    --t5: #8b5cf6;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Yu Gothic", sans-serif; background: var(--bg); color: var(--text); }
+  header { background: linear-gradient(135deg, #1e3a8a, #3b82f6); color:#fff; padding: 14px 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); position: sticky; top:0; z-index: 50; }
+  header h1 { margin:0; font-size: 18px; font-weight:600; }
+  header .subtitle { font-size: 12px; opacity: 0.85; margin-top: 2px; }
+  .tabs { display:flex; gap: 4px; background: var(--panel); border-bottom: 1px solid var(--border); padding: 0 16px; position: sticky; top: 56px; z-index: 49; }
+  .tab { padding: 12px 20px; cursor: pointer; border: none; background: transparent; font-size: 14px; color: var(--muted); border-bottom: 3px solid transparent; }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .tab:hover:not(.active) { background: #f0f4f8; }
+  main { padding: 20px; max-width: 1400px; margin: 0 auto; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  .panel h2 { margin: 0 0 12px 0; font-size: 16px; }
+  button { background: var(--accent); color:#fff; border: 0; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500; }
+  button:hover { background: var(--accent-dark); }
+  button.secondary { background: #fff; color: var(--text); border: 1px solid var(--border); }
+  button.secondary:hover { background: #f5f5f5; }
+  button.danger { background: var(--red); }
+  button.danger:hover { background: #dc2626; }
+  button.success { background: var(--green); }
+  input, select, textarea { padding: 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; font-family: inherit; }
+  label { font-size: 13px; color: var(--muted); }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+  .stat .num { font-size: 24px; font-weight: 700; color: var(--accent); }
+  .stat .lbl { font-size: 12px; color: var(--muted); }
+  .filter-bar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+  .topic-chip { display:inline-block; padding:3px 8px; border-radius:10px; font-size:11px; font-weight:600; color:#fff; }
+  .t1 { background: var(--t1); } .t2 { background: var(--t2); } .t3 { background: var(--t3); } .t4 { background: var(--t4); } .t5 { background: var(--t5); }
+  .t0 { background: #999; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .qcard { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 10px; cursor: pointer; transition: transform 0.1s; }
+  .qcard:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.08); }
+  .qcard.selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(59,130,246,0.2); }
+  .qcard.untagged { background: #fffaf0; }
+  .qcard .qid { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
+  .qcard .meta { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .qcard img { max-width: 100%; max-height: 200px; object-fit: contain; background: #fafafa; border-radius: 4px; display: block; margin: 4px 0; }
+  .qcard .tags { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:6px; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: none; align-items: center; justify-content: center; z-index: 100; }
+  .modal-bg.show { display: flex; }
+  .modal { background: var(--panel); padding: 16px; border-radius: 10px; max-width: 90vw; max-height: 90vh; overflow: auto; min-width: 600px; }
+  .modal img { max-width: 100%; max-height: 60vh; display: block; margin: 8px 0; }
+  .modal .ms-img { border: 2px dashed var(--border); padding: 4px; }
+  kbd { background:#f1f5f9; border:1px solid var(--border); border-bottom-width:2px; border-radius:4px; padding:1px 6px; font-size:11px; font-family:monospace; }
+  .help-box { background: #eff6ff; border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 4px; font-size: 13px; margin-bottom: 12px; }
+  .legend { display:flex; gap:10px; flex-wrap:wrap; font-size:11px; }
+  .gen-output { background: #fff; padding: 16px; border:1px solid var(--border); border-radius:8px; margin-top:16px; }
+  .gen-output img { max-width: 100%; border:1px solid #ddd; margin-bottom: 8px; }
+  .qbox-print { page-break-inside: avoid; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px dashed #ccc; }
+  .qbox-print:last-child { border-bottom: 0; }
+
+  .restore-banner { background: #fef3c7; border: 1px solid #fbbf24; border-radius: 8px; padding: 12px 16px; margin-bottom: 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .restore-banner.hidden { display: none; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; background: #ddd; color: #555; }
+  .badge.ok { background: #d1fae5; color: #065f46; }
+  .badge.warn { background: #fef3c7; color: #92400e; }
+
+  /* Print styles */
+  @media print {
+    header, .tabs, .no-print { display: none !important; }
+    main { padding:0; max-width:none; }
+    .panel { border: 0; box-shadow: none; padding: 0; margin:0; }
+    .qbox-print { page-break-inside: avoid; }
+    .page-break { page-break-before: always; }
+    body { background: #fff; }
+  }
+  .hidden { display: none !important; }
+  .small { font-size: 11px; color: var(--muted); }
+  .pill { display: inline-block; padding: 2px 6px; border-radius: 10px; font-size: 10px; background:#eef2f7; color:#444; }
+  .marks-input { width: 50px !important; padding: 4px 6px !important; }
+  .folder-list { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+  .folder-tag { background: #eef2f7; border-radius: 12px; padding: 3px 10px; font-size: 11px; color:#333; display:inline-flex; align-items:center; gap:4px; }
+  .folder-tag .x { cursor: pointer; color: var(--red); font-weight: bold; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>IB Math AI SL — Past Paper Test Generator</h1>
+  <div class="subtitle" id="loadStatus">Initializing…</div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" data-tab="bank">Question Bank</button>
+  <button class="tab" data-tab="generate">Generate Test</button>
+  <button class="tab" data-tab="settings">Settings</button>
+</div>
+
+<main>
+
+<!-- ============== QUESTION BANK TAB ============== -->
+<section id="tab-bank">
+
+  <div class="restore-banner hidden" id="restoreBanner">
+    <span>📁</span>
+    <span id="restoreMessage">Previously loaded folder available.</span>
+    <button id="btnRestoreAll" class="success">Reload all</button>
+    <button id="btnForgetAll" class="secondary">Forget</button>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <button id="btnLoad" class="success">📁 Load Folder</button>
+      <span class="small" id="folderInfo">No folders loaded</span>
+      <span class="badge" id="apiBadge">Detecting…</span>
+    </div>
+    <div class="folder-list" id="folderList"></div>
+    <div class="help-box" style="margin-top:12px;">
+      <strong>Setup:</strong> Click "Load Folder" and select your <em>Questionbank Paper 1</em> folder.
+      Click again to add Paper 2. The browser remembers folders between visits — next time, just click "Reload all".
+      <br><strong>Tag:</strong> Click any question to view full size. Use <kbd>1</kbd>–<kbd>5</kbd> for topic, type marks, <kbd>→</kbd>/<kbd>←</kbd> nav, <kbd>S</kbd> save, <kbd>M</kbd> show MS, <kbd>Esc</kbd> close.
+    </div>
+    <div class="legend">
+      <span class="topic-chip t1">1</span> Number & Algebra
+      <span class="topic-chip t2">2</span> Functions
+      <span class="topic-chip t3">3</span> Geometry & Trig
+      <span class="topic-chip t4">4</span> Stats & Probability
+      <span class="topic-chip t5">5</span> Calculus
+    </div>
+  </div>
+
+  <div class="stats" id="statsBox"></div>
+
+  <div class="panel">
+    <div class="filter-bar">
+      <label>Search: <input id="searchInput" placeholder="e.g. 2023May TZ1 Q5"></label>
+      <label>Paper:
+        <select id="filterPaper"><option value="">All</option><option value="Paper1">Paper 1</option><option value="Paper2">Paper 2</option></select>
+      </label>
+      <label>Topic:
+        <select id="filterTopic">
+          <option value="">All</option>
+          <option value="0">Untagged</option>
+          <option value="1">1 — Number & Algebra</option>
+          <option value="2">2 — Functions</option>
+          <option value="3">3 — Geometry & Trig</option>
+          <option value="4">4 — Stats & Probability</option>
+          <option value="5">5 — Calculus</option>
+        </select>
+      </label>
+      <label>Year:
+        <select id="filterYear"><option value="">All</option></select>
+      </label>
+      <label>TZ:
+        <select id="filterTZ"><option value="">All</option><option value="TZ1">TZ1</option><option value="TZ2">TZ2</option></select>
+      </label>
+      <label><input type="checkbox" id="showImg" checked> Show thumbnails</label>
+      <span class="small" id="resultCount"></span>
+    </div>
+    <div id="bankGrid" class="grid"></div>
+  </div>
+</section>
+
+<!-- ============== GENERATE TEST TAB ============== -->
+<section id="tab-generate" class="hidden">
+  <div class="panel">
+    <h2>Test Paper Settings</h2>
+    <div class="row">
+      <label>Title: <input id="testTitle" value="IB Math AI SL — Practice Test" style="width:280px"></label>
+      <label>Date: <input id="testDate" type="date"></label>
+      <label>Total marks (target): <input id="targetMarks" type="number" value="40" min="1" max="200" style="width:80px"></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label>Paper type:
+        <select id="genPaper"><option value="">Any</option><option value="Paper1">Paper 1 only</option><option value="Paper2">Paper 2 only</option></select>
+      </label>
+      <label>Topics (multi-select):
+        <select id="genTopics" multiple size="5" style="min-width:200px;">
+          <option value="1">1 — Number & Algebra</option>
+          <option value="2">2 — Functions</option>
+          <option value="3">3 — Geometry & Trig</option>
+          <option value="4">4 — Stats & Probability</option>
+          <option value="5">5 — Calculus</option>
+        </select>
+      </label>
+      <label>Year range:
+        <select id="genYearFrom"><option value="">From</option></select>
+        →
+        <select id="genYearTo"><option value="">To</option></select>
+      </label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label>Selection mode:
+        <select id="genMode">
+          <option value="random">Random (auto)</option>
+          <option value="manual">Manual pick</option>
+        </select>
+      </label>
+      <label>Sort questions by:
+        <select id="genSort">
+          <option value="topic">Topic (1→5)</option>
+          <option value="marks-asc">Marks (low → high)</option>
+          <option value="marks-desc">Marks (high → low)</option>
+          <option value="random">Random order</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="includeMS" checked> Include Mark Scheme</label>
+      <label><input type="checkbox" id="avoidDup" checked> Avoid recently used (last 30 days)</label>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="btnGenerate" class="success">⚡ Generate</button>
+      <button id="btnPrint" class="secondary">🖨 Print / Save as PDF</button>
+      <button id="btnClear" class="secondary">Clear</button>
+    </div>
+  </div>
+
+  <div id="manualPickPanel" class="panel hidden">
+    <h2>Manual Selection</h2>
+    <div class="small">Click questions to add/remove from the test (filtered by topic/year/paper above).</div>
+    <div id="manualGrid" class="grid" style="margin-top:10px;"></div>
+  </div>
+
+  <div id="genOutput" class="gen-output hidden"></div>
+</section>
+
+<!-- ============== SETTINGS TAB ============== -->
+<section id="tab-settings" class="hidden">
+  <div class="panel">
+    <h2>Tag Database</h2>
+    <p class="small">Your topic/marks tags are saved in your browser (localStorage). Export the JSON to back up or share with another device.</p>
+    <div class="row">
+      <button id="btnExportTags" class="secondary">⬇ Export tags as JSON</button>
+      <button id="btnImportTags" class="secondary">⬆ Import tags from JSON</button>
+      <input type="file" id="importFile" class="hidden" accept=".json">
+      <button id="btnClearTags" class="danger">🗑 Clear all tags</button>
+    </div>
+    <pre id="tagPreview" style="background:#f8fafc; padding:10px; border-radius:6px; max-height:200px; overflow:auto; font-size:11px; margin-top:10px;"></pre>
+  </div>
+
+  <div class="panel">
+    <h2>Saved Folders</h2>
+    <p class="small">Folders you've previously loaded are remembered (using IndexedDB). Each visit just needs a permission click.</p>
+    <div id="savedFoldersList" class="small"></div>
+    <button id="btnClearFolderHandles" class="danger" style="margin-top:8px;">🗑 Forget all folders</button>
+  </div>
+
+  <div class="panel">
+    <h2>Usage History</h2>
+    <p class="small">Tracks which questions appeared in generated tests (used by "avoid recently used"). 過去のテストで使った問題の履歴。</p>
+    <div class="row">
+      <button id="btnExportHist" class="secondary">⬇ Export history</button>
+      <button id="btnClearHist" class="danger">🗑 Clear history</button>
+    </div>
+    <div id="histPreview" class="small" style="margin-top:10px;"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Bulk Tag Helper</h2>
+    <p class="small">Quickly assign topic to a range of questions (e.g., all Q1-Q5 of 2023 Paper1 = Topic 1).</p>
+    <div class="row">
+      <label>Filter pattern: <input id="bulkPattern" placeholder="e.g. 2023May-Paper1-TZ1-Q1" style="width:300px"></label>
+      <label>Set Topic:
+        <select id="bulkTopic"><option value="">--</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select>
+      </label>
+      <label>Set Marks: <input id="bulkMarks" type="number" min="1" max="20" style="width:60px"></label>
+      <button id="btnBulkApply">Apply</button>
+      <span id="bulkPreview" class="small"></span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>About</h2>
+    <p class="small">
+      Single-page web app for IB Math AI SL teachers to organize and generate practice tests from their own past paper PNG files.
+      <br>Tags and folder permissions are stored locally in your browser. No data is sent to any server.
+      <br>Past paper PNG files remain on your local computer — they are never uploaded.
+    </p>
+  </div>
+</section>
+
+</main>
+
+<!-- Modal for tagging -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <div class="row" style="justify-content: space-between;">
+      <strong id="modalTitle">Question</strong>
+      <button class="secondary" id="modalClose">✕ Close (Esc)</button>
+    </div>
+    <div id="modalImgs"></div>
+    <div class="row" style="margin-top: 10px; gap: 14px;">
+      <label>Topic:
+        <select id="modalTopic">
+          <option value="">-- not set --</option>
+          <option value="1">1 — Number & Algebra</option>
+          <option value="2">2 — Functions</option>
+          <option value="3">3 — Geometry & Trig</option>
+          <option value="4">4 — Stats & Probability</option>
+          <option value="5">5 — Calculus</option>
+        </select>
+      </label>
+      <label>Marks: <input class="marks-input" id="modalMarks" type="number" min="1" max="30"></label>
+      <label>Difficulty:
+        <select id="modalDifficulty"><option value="">-</option><option value="E">Easy</option><option value="M">Medium</option><option value="H">Hard</option></select>
+      </label>
+      <label>Note: <input id="modalNote" style="width: 200px"></label>
+    </div>
+    <div class="row" style="margin-top: 10px;">
+      <button id="modalPrev" class="secondary">← Prev</button>
+      <button id="modalSave" class="success">💾 Save</button>
+      <button id="modalNext" class="secondary">Next →</button>
+      <button id="modalToggleMS" class="secondary">Show MS</button>
+      <span class="small">Shortcuts: <kbd>1</kbd>–<kbd>5</kbd> topic, <kbd>S</kbd> save, <kbd>←</kbd>/<kbd>→</kbd> nav</span>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// IB Math AI SL Test Generator — GitHub Pages Edition
+// ============================================================
+// Folder handles persist in IndexedDB; tags persist in localStorage.
+// Past paper PNG files stay on the user's local computer.
+
+const STORAGE_KEY = 'ibAisl_tags_v1';
+const HISTORY_KEY = 'ibAisl_history_v1';
+const IDB_NAME    = 'ibAislDB';
+const IDB_STORE   = 'folderHandles';
+
+const TOPIC_NAMES = {
+  '1': 'Number & Algebra',
+  '2': 'Functions',
+  '3': 'Geometry & Trigonometry',
+  '4': 'Statistics & Probability',
+  '5': 'Calculus'
+};
+
+// In-memory data
+let questions = [];
+let fileMap = new Map();
+let loadedFolders = new Set();
+let tagDB = loadTags();
+let histDB = loadHistory();
+let currentModalIdx = -1;
+let visibleQuestions = [];
+let manualSelected = new Set();
+
+// ============================================================
+// IndexedDB helpers (for persisting folder handles)
+// ============================================================
+function openIDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) {
+        db.createObjectStore(IDB_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbPut(key, value) {
+  const db = await openIDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+async function idbGetAll() {
+  const db = await openIDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readonly');
+    const store = tx.objectStore(IDB_STORE);
+    const req = store.openCursor();
+    const items = [];
+    req.onsuccess = (e) => {
+      const cursor = e.target.result;
+      if (cursor) {
+        items.push({ key: cursor.key, value: cursor.value });
+        cursor.continue();
+      } else resolve(items);
+    };
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbDelete(key) {
+  const db = await openIDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+async function idbClear() {
+  const db = await openIDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    tx.objectStore(IDB_STORE).clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+// ============================================================
+// FILE LOADING (FS Access API + webkitdirectory fallback)
+// ============================================================
+const hasFsApi = !!window.showDirectoryPicker && location.protocol !== 'file:';
+
+function setApiBadge() {
+  const el = document.getElementById('apiBadge');
+  if (hasFsApi) {
+    el.textContent = '✓ Persistent folders';
+    el.className = 'badge ok';
+    el.title = 'File System Access API available — folders are remembered across visits';
+  } else {
+    el.textContent = location.protocol === 'file:' ? 'file:// mode' : 'Compat mode';
+    el.className = 'badge warn';
+    el.title = 'Folders need to be re-selected each visit. For persistence, host the page on HTTPS (e.g., GitHub Pages).';
+  }
+}
+
+async function loadFolder() {
+  if (hasFsApi) {
+    try {
+      const handle = await window.showDirectoryPicker({ id: 'ibAislFolder', mode: 'read' });
+      await readFromHandle(handle);
+      // Persist for next visit
+      try {
+        await idbPut(handle.name, handle);
+      } catch (e) {
+        console.warn('Could not save folder handle:', e);
+      }
+      refreshSavedFoldersList();
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        console.error(err);
+        alert('Could not load folder: ' + err.message);
+      }
+    }
+  } else {
+    loadFolderInput();
+  }
+}
+
+async function readFromHandle(handle) {
+  const perm = await handle.queryPermission?.({ mode: 'read' });
+  if (perm !== 'granted') {
+    const req = await handle.requestPermission?.({ mode: 'read' });
+    if (req !== 'granted') {
+      alert('Permission to read the folder was not granted.');
+      return;
+    }
+  }
+  const files = [];
+  for await (const entry of handle.values()) {
+    if (entry.kind === 'file' && entry.name.toLowerCase().endsWith('.png')) {
+      files.push(await entry.getFile());
+    }
+  }
+  if (files.length === 0) {
+    alert(`No PNG files found in "${handle.name}". Make sure you selected the question bank folder.`);
+    return;
+  }
+  addFilesToBank(files, handle.name);
+}
+
+function loadFolderInput() {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.webkitdirectory = true;
+  inp.multiple = true;
+  inp.style.display = 'none';
+  document.body.appendChild(inp);
+  inp.addEventListener('change', e => {
+    const files = [...e.target.files].filter(f => f.name.toLowerCase().endsWith('.png'));
+    if (files.length === 0) {
+      alert('No PNG files found in the selected folder.');
+      inp.remove(); return;
+    }
+    const folderName = files[0]?.webkitRelativePath?.split('/')[0] || 'folder';
+    addFilesToBank(files, folderName);
+    inp.remove();
+  });
+  inp.click();
+}
+
+function addFilesToBank(files, folderName) {
+  for (const f of files) fileMap.set(f.name, f);
+  loadedFolders.add(folderName);
+  rebuildQuestions();
+  updateLoadStatus();
+  refreshAll();
+}
+
+function updateLoadStatus() {
+  const n = fileMap.size;
+  const status = n
+    ? `Loaded ${n} files • ${questions.length} questions detected`
+    : 'No folders loaded yet — click "Load Folder" to begin';
+  document.getElementById('loadStatus').textContent = status;
+  document.getElementById('folderInfo').textContent = status;
+  // Render folder list
+  const fl = document.getElementById('folderList');
+  fl.innerHTML = [...loadedFolders].map(name =>
+    `<span class="folder-tag">📁 ${escapeHtml(name)}</span>`
+  ).join('');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+// ============================================================
+// AUTO-RESTORE on page load
+// ============================================================
+async function tryAutoRestore() {
+  if (!hasFsApi) return;
+  let saved;
+  try { saved = await idbGetAll(); }
+  catch { return; }
+  if (!saved || saved.length === 0) return;
+
+  const banner = document.getElementById('restoreBanner');
+  const msg = document.getElementById('restoreMessage');
+  msg.innerHTML = `Saved folder${saved.length>1?'s':''}: <strong>${saved.map(s => escapeHtml(s.key)).join(', ')}</strong>. Click "Reload all" to grant access and load.`;
+  banner.classList.remove('hidden');
+
+  document.getElementById('btnRestoreAll').onclick = async () => {
+    for (const { key, value: handle } of saved) {
+      try {
+        const perm = await handle.queryPermission?.({ mode: 'read' });
+        let granted = perm === 'granted';
+        if (!granted) {
+          const r = await handle.requestPermission?.({ mode: 'read' });
+          granted = r === 'granted';
+        }
+        if (!granted) {
+          console.warn(`Permission denied for ${key}`);
+          continue;
+        }
+        await readFromHandle(handle);
+      } catch (e) {
+        console.error('Restore failed for', key, e);
+      }
+    }
+    banner.classList.add('hidden');
+  };
+  document.getElementById('btnForgetAll').onclick = async () => {
+    if (confirm('Forget all saved folders?')) {
+      await idbClear();
+      banner.classList.add('hidden');
+      refreshSavedFoldersList();
+    }
+  };
+}
+
+async function refreshSavedFoldersList() {
+  const div = document.getElementById('savedFoldersList');
+  if (!hasFsApi) {
+    div.innerHTML = '<em>(Saved folders only available on HTTPS / GitHub Pages.)</em>';
+    return;
+  }
+  let saved;
+  try { saved = await idbGetAll(); } catch { saved = []; }
+  if (saved.length === 0) {
+    div.innerHTML = '<em>No saved folders.</em>';
+    return;
+  }
+  div.innerHTML = saved.map(s =>
+    `<div class="folder-tag" style="margin:2px 0;">📁 ${escapeHtml(s.key)} <span class="x" data-key="${escapeHtml(s.key)}" title="Forget">×</span></div>`
+  ).join('');
+  div.querySelectorAll('.x').forEach(x => {
+    x.onclick = async () => {
+      await idbDelete(x.dataset.key);
+      refreshSavedFoldersList();
+    };
+  });
+}
+
+// ============================================================
+// PARSE FILENAMES
+// Pattern: 2021May-AISL-Paper1-TZ1-Q1.png (with optional -PART suffix and MS)
+// ============================================================
+function parseFilename(name) {
+  const base = name.replace(/\.png$/i, '');
+  const re = /^(\d{4})(\w+)-AISL-(Paper\d)-(TZ\d)-Q(\d+)(?:-(\d+))?(MS)?$/;
+  const m = base.match(re);
+  if (!m) return null;
+  return {
+    year: m[1], month: m[2], paper: m[3], tz: m[4], qnum: m[5],
+    part: m[6] || null, isMs: !!m[7],
+    session: `${m[1]}${m[2]}-${m[3]}-${m[4]}`,
+    qid: `${m[1]}${m[2]}-${m[3]}-${m[4]}-Q${m[5]}`,
+    name
+  };
+}
+
+function rebuildQuestions() {
+  const map = new Map();
+  for (const fname of fileMap.keys()) {
+    const p = parseFilename(fname);
+    if (!p) continue;
+    if (!map.has(p.qid)) {
+      map.set(p.qid, {
+        id: p.qid, year: p.year, month: p.month, paper: p.paper, tz: p.tz, qnum: p.qnum,
+        session: p.session, qFiles: [], msFiles: []
+      });
+    }
+    const q = map.get(p.qid);
+    if (p.isMs) q.msFiles.push({ name: fname, part: p.part });
+    else q.qFiles.push({ name: fname, part: p.part });
+  }
+  questions = [...map.values()].map(q => {
+    q.qFiles.sort(sortByPart);
+    q.msFiles.sort(sortByPart);
+    q.displayName = `${q.year}${q.month} ${q.paper} ${q.tz} Q${q.qnum}`;
+    return q;
+  });
+  questions.sort((a,b) => a.id.localeCompare(b.id));
+}
+function sortByPart(a,b) {
+  const pa = parseInt(a.part||'0'), pb = parseInt(b.part||'0');
+  return pa - pb;
+}
+
+// ============================================================
+// TAGS DB
+// ============================================================
+function loadTags() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; }
+  catch { return {}; }
+}
+function saveTags() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(tagDB));
+  refreshTagPreview();
+}
+function getTag(qid) { return tagDB[qid] || {}; }
+function setTag(qid, fields) {
+  tagDB[qid] = { ...tagDB[qid], ...fields, _updated: Date.now() };
+  saveTags();
+}
+function loadHistory() {
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; }
+  catch { return []; }
+}
+function saveHistory() { localStorage.setItem(HISTORY_KEY, JSON.stringify(histDB)); }
+
+// ============================================================
+// IMAGE BLOB URL CACHE
+// ============================================================
+const blobUrlCache = new Map();
+function blobUrlFor(filename) {
+  if (blobUrlCache.has(filename)) return blobUrlCache.get(filename);
+  const f = fileMap.get(filename);
+  if (!f) return null;
+  const u = URL.createObjectURL(f);
+  blobUrlCache.set(filename, u);
+  return u;
+}
+
+// ============================================================
+// RENDER STATS
+// ============================================================
+function renderStats() {
+  const total = questions.length;
+  let tagged = 0;
+  const byTopic = {1:0,2:0,3:0,4:0,5:0,0:0};
+  for (const q of questions) {
+    const t = getTag(q.id);
+    if (t.topic) { tagged++; byTopic[t.topic]++; } else { byTopic[0]++; }
+  }
+  const html = `
+    <div class="stat"><div class="num">${total}</div><div class="lbl">Total questions</div></div>
+    <div class="stat"><div class="num" style="color:var(--green)">${tagged}</div><div class="lbl">Tagged</div></div>
+    <div class="stat"><div class="num" style="color:var(--orange)">${total-tagged}</div><div class="lbl">Untagged</div></div>
+    <div class="stat"><div class="num" style="color:var(--t1)">${byTopic[1]}</div><div class="lbl">T1 N&A</div></div>
+    <div class="stat"><div class="num" style="color:var(--t2)">${byTopic[2]}</div><div class="lbl">T2 Func</div></div>
+    <div class="stat"><div class="num" style="color:var(--t3)">${byTopic[3]}</div><div class="lbl">T3 Geo&Trig</div></div>
+    <div class="stat"><div class="num" style="color:var(--t4)">${byTopic[4]}</div><div class="lbl">T4 Stats&Prob</div></div>
+    <div class="stat"><div class="num" style="color:var(--t5)">${byTopic[5]}</div><div class="lbl">T5 Calc</div></div>
+  `;
+  document.getElementById('statsBox').innerHTML = html;
+}
+
+// ============================================================
+// RENDER QUESTION BANK
+// ============================================================
+function applyFilter() {
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  const fp = document.getElementById('filterPaper').value;
+  const ft = document.getElementById('filterTopic').value;
+  const fy = document.getElementById('filterYear').value;
+  const ftz = document.getElementById('filterTZ').value;
+  visibleQuestions = questions.filter(q => {
+    if (fp && q.paper !== fp) return false;
+    if (fy && q.year !== fy) return false;
+    if (ftz && q.tz !== ftz) return false;
+    if (search && !q.displayName.toLowerCase().includes(search) && !q.id.toLowerCase().includes(search)) return false;
+    if (ft) {
+      const t = getTag(q.id).topic || '';
+      if (ft === '0' && t) return false;
+      if (ft !== '0' && t !== ft) return false;
+    }
+    return true;
+  });
+  return visibleQuestions;
+}
+
+function renderBank() {
+  const list = applyFilter();
+  document.getElementById('resultCount').textContent = `${list.length} of ${questions.length} questions`;
+  const showImg = document.getElementById('showImg').checked;
+  const grid = document.getElementById('bankGrid');
+  if (questions.length === 0) {
+    grid.innerHTML = `<div style="color:var(--muted); padding:40px; text-align:center;">No questions loaded. Click "Load Folder" above.</div>`;
+    return;
+  }
+  grid.innerHTML = list.map((q, i) => qCardHtml(q, i, showImg, false)).join('');
+  grid.querySelectorAll('.qcard').forEach(el => {
+    el.onclick = () => openModal(parseInt(el.dataset.idx));
+  });
+}
+
+function qCardHtml(q, idx, showImg, manualMode) {
+  const t = getTag(q.id);
+  const topic = t.topic || '';
+  const marks = t.marks ? `<span class="pill">${t.marks}m</span>` : '';
+  const diff = t.difficulty ? `<span class="pill">${t.difficulty}</span>` : '';
+  const cls = topic ? '' : 'untagged';
+  const selected = manualSelected.has(q.id) ? 'selected' : '';
+  const thumb = showImg && q.qFiles[0] ? `<img src="${blobUrlFor(q.qFiles[0].name)}" loading="lazy">` : '';
+  return `
+    <div class="qcard ${cls} ${selected}" data-idx="${idx}" data-qid="${q.id}">
+      <div class="qid">${q.displayName}</div>
+      <div class="meta">${q.qFiles.length} part(s) • MS: ${q.msFiles.length}</div>
+      ${thumb}
+      <div class="tags">
+        ${topic ? `<span class="topic-chip t${topic}">T${topic}</span>` : `<span class="topic-chip t0">untagged</span>`}
+        ${marks} ${diff}
+      </div>
+    </div>`;
+}
+
+// ============================================================
+// MODAL TAGGER
+// ============================================================
+function openModal(idx) {
+  currentModalIdx = idx;
+  const q = visibleQuestions[idx];
+  if (!q) return;
+  document.getElementById('modalTitle').textContent = q.displayName;
+  const imgs = q.qFiles.map(f => `<img src="${blobUrlFor(f.name)}" alt="${f.name}">`).join('');
+  document.getElementById('modalImgs').innerHTML = imgs;
+  const t = getTag(q.id);
+  document.getElementById('modalTopic').value = t.topic || '';
+  document.getElementById('modalMarks').value = t.marks || '';
+  document.getElementById('modalDifficulty').value = t.difficulty || '';
+  document.getElementById('modalNote').value = t.note || '';
+  document.getElementById('modalToggleMS').textContent = 'Show MS';
+  document.getElementById('modalBg').classList.add('show');
+  document.getElementById('modalMarks').focus();
+}
+function closeModal() {
+  document.getElementById('modalBg').classList.remove('show');
+  currentModalIdx = -1;
+}
+function saveCurrent() {
+  if (currentModalIdx < 0) return;
+  const q = visibleQuestions[currentModalIdx];
+  setTag(q.id, {
+    topic: document.getElementById('modalTopic').value || null,
+    marks: parseInt(document.getElementById('modalMarks').value) || null,
+    difficulty: document.getElementById('modalDifficulty').value || null,
+    note: document.getElementById('modalNote').value || null
+  });
+  refreshAll();
+}
+function navModal(delta) {
+  saveCurrent();
+  const next = currentModalIdx + delta;
+  if (next >= 0 && next < visibleQuestions.length) {
+    openModal(next);
+  } else {
+    closeModal();
+  }
+}
+function toggleMS() {
+  if (currentModalIdx < 0) return;
+  const q = visibleQuestions[currentModalIdx];
+  const btn = document.getElementById('modalToggleMS');
+  const isShown = btn.textContent === 'Hide MS';
+  if (isShown) {
+    document.getElementById('modalImgs').innerHTML = q.qFiles.map(f => `<img src="${blobUrlFor(f.name)}">`).join('');
+    btn.textContent = 'Show MS';
+  } else {
+    const ms = q.msFiles.map(f => `<img src="${blobUrlFor(f.name)}" class="ms-img">`).join('') || '<em>(no MS)</em>';
+    document.getElementById('modalImgs').innerHTML += '<hr><strong>Mark Scheme:</strong>' + ms;
+    btn.textContent = 'Hide MS';
+  }
+}
+
+// ============================================================
+// GENERATE TEST
+// ============================================================
+function generateTest() {
+  const targetMarks = parseInt(document.getElementById('targetMarks').value) || 40;
+  const paperFilter = document.getElementById('genPaper').value;
+  const selTopics = [...document.getElementById('genTopics').selectedOptions].map(o => o.value);
+  const yearFrom = document.getElementById('genYearFrom').value;
+  const yearTo = document.getElementById('genYearTo').value;
+  const mode = document.getElementById('genMode').value;
+  const sortBy = document.getElementById('genSort').value;
+  const avoidDup = document.getElementById('avoidDup').checked;
+  const includeMS = document.getElementById('includeMS').checked;
+
+  let candidates;
+  if (mode === 'manual') {
+    candidates = questions.filter(q => manualSelected.has(q.id));
+  } else {
+    candidates = questions.filter(q => {
+      const t = getTag(q.id);
+      if (!t.topic || !t.marks) return false;
+      if (paperFilter && q.paper !== paperFilter) return false;
+      if (selTopics.length && !selTopics.includes(t.topic)) return false;
+      if (yearFrom && q.year < yearFrom) return false;
+      if (yearTo && q.year > yearTo) return false;
+      if (avoidDup) {
+        const lastUsed = histDB.find(h => h.qid === q.id);
+        if (lastUsed && (Date.now() - lastUsed.time) < 30*24*3600*1000) return false;
+      }
+      return true;
+    });
+    candidates = shuffle(candidates);
+    const picked = [];
+    let total = 0;
+    for (const c of candidates) {
+      const m = getTag(c.id).marks;
+      if (total + m <= targetMarks * 1.15) {
+        picked.push(c); total += m;
+        if (total >= targetMarks * 0.95) break;
+      }
+    }
+    candidates = picked;
+  }
+
+  candidates = sortQuestions(candidates, sortBy);
+  const now = Date.now();
+  for (const c of candidates) {
+    histDB = histDB.filter(h => h.qid !== c.id);
+    histDB.unshift({ qid: c.id, time: now });
+  }
+  if (histDB.length > 500) histDB = histDB.slice(0, 500);
+  saveHistory();
+
+  renderGenOutput(candidates, includeMS);
+}
+
+function sortQuestions(arr, mode) {
+  const cp = [...arr];
+  if (mode === 'topic') {
+    cp.sort((a,b) => (getTag(a.id).topic||'9') - (getTag(b.id).topic||'9'));
+  } else if (mode === 'marks-asc') {
+    cp.sort((a,b) => (getTag(a.id).marks||0) - (getTag(b.id).marks||0));
+  } else if (mode === 'marks-desc') {
+    cp.sort((a,b) => (getTag(b.id).marks||0) - (getTag(a.id).marks||0));
+  } else if (mode === 'random') {
+    return shuffle(cp);
+  }
+  return cp;
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function renderGenOutput(list, includeMS) {
+  const out = document.getElementById('genOutput');
+  out.classList.remove('hidden');
+  const title = document.getElementById('testTitle').value || 'IB Math AI SL — Test';
+  const date = document.getElementById('testDate').value || new Date().toISOString().slice(0,10);
+  let totalMarks = 0;
+  list.forEach(q => totalMarks += (getTag(q.id).marks||0));
+  let html = `<h2>${escapeHtml(title)}</h2>
+    <p>Date: ${date} | Total marks: <strong>${totalMarks}</strong> | ${list.length} questions</p><hr>`;
+  list.forEach((q, i) => {
+    const t = getTag(q.id);
+    html += `<div class="qbox-print"><strong>${i+1}.</strong> [${t.marks||'?'} marks] <span class="small">(${q.displayName} | T${t.topic||'?'})</span><br>`;
+    q.qFiles.forEach(f => { html += `<img src="${blobUrlFor(f.name)}" alt="">`; });
+    html += `</div>`;
+  });
+  if (includeMS) {
+    html += `<div class="page-break"></div><h2>Mark Scheme</h2><hr>`;
+    list.forEach((q, i) => {
+      html += `<div class="qbox-print"><strong>${i+1}.</strong> ${q.displayName}<br>`;
+      q.msFiles.forEach(f => { html += `<img src="${blobUrlFor(f.name)}" alt="">`; });
+      if (q.msFiles.length === 0) html += `<em>(no MS file)</em>`;
+      html += `</div>`;
+    });
+  }
+  out.innerHTML = html;
+  out.scrollIntoView({ behavior: 'smooth' });
+}
+
+function renderManualPick() {
+  const grid = document.getElementById('manualGrid');
+  const fp = document.getElementById('genPaper').value;
+  const selTopics = [...document.getElementById('genTopics').selectedOptions].map(o => o.value);
+  const yearFrom = document.getElementById('genYearFrom').value;
+  const yearTo = document.getElementById('genYearTo').value;
+  const list = questions.filter(q => {
+    const t = getTag(q.id);
+    if (!t.topic || !t.marks) return false;
+    if (fp && q.paper !== fp) return false;
+    if (selTopics.length && !selTopics.includes(t.topic)) return false;
+    if (yearFrom && q.year < yearFrom) return false;
+    if (yearTo && q.year > yearTo) return false;
+    return true;
+  });
+  grid.innerHTML = list.map((q, i) => qCardHtml(q, i, true, true)).join('');
+  grid.querySelectorAll('.qcard').forEach(el => {
+    el.onclick = () => {
+      const qid = el.dataset.qid;
+      if (manualSelected.has(qid)) manualSelected.delete(qid);
+      else manualSelected.add(qid);
+      renderManualPick();
+    };
+  });
+}
+
+// ============================================================
+// BULK TAG / IMPORT / EXPORT
+// ============================================================
+function bulkApply() {
+  const pat = document.getElementById('bulkPattern').value.trim();
+  const t = document.getElementById('bulkTopic').value;
+  const m = document.getElementById('bulkMarks').value;
+  if (!pat) { alert('Enter a pattern first'); return; }
+  if (!t && !m) { alert('Enter topic or marks'); return; }
+  let n = 0;
+  for (const q of questions) {
+    if (q.id.includes(pat) || q.displayName.includes(pat)) {
+      const fields = {};
+      if (t) fields.topic = t;
+      if (m) fields.marks = parseInt(m);
+      setTag(q.id, fields);
+      n++;
+    }
+  }
+  alert(`Updated ${n} question(s).`);
+  refreshAll();
+}
+function bulkPreview() {
+  const pat = document.getElementById('bulkPattern').value.trim();
+  if (!pat) { document.getElementById('bulkPreview').textContent = ''; return; }
+  const matched = questions.filter(q => q.id.includes(pat) || q.displayName.includes(pat));
+  document.getElementById('bulkPreview').textContent = `${matched.length} match(es)`;
+}
+function exportTags() {
+  const blob = new Blob([JSON.stringify(tagDB, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `ib_aisl_tags_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+}
+function importTags() {
+  const inp = document.getElementById('importFile');
+  inp.onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const data = JSON.parse(r.result);
+        if (confirm(`Import ${Object.keys(data).length} tag entries? (Will merge with existing tags.)`)) {
+          tagDB = { ...tagDB, ...data };
+          saveTags();
+          refreshAll();
+          alert('Imported.');
+        }
+      } catch (err) { alert('Invalid JSON: ' + err.message); }
+    };
+    r.readAsText(f);
+  };
+  inp.click();
+}
+function clearTags() {
+  if (!confirm('Delete ALL tags? This cannot be undone (export first if you want a backup).')) return;
+  tagDB = {}; saveTags(); refreshAll();
+}
+function exportHist() {
+  const blob = new Blob([JSON.stringify(histDB, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `ib_aisl_history_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+}
+function clearHist() {
+  if (!confirm('Clear all history?')) return;
+  histDB = []; saveHistory(); refreshAll();
+}
+function refreshTagPreview() {
+  const keys = Object.keys(tagDB);
+  document.getElementById('tagPreview').textContent =
+    `${keys.length} entries\n\n` +
+    keys.slice(0, 30).map(k => `${k}: T${tagDB[k].topic||'-'} ${tagDB[k].marks||'-'}m`).join('\n') +
+    (keys.length > 30 ? `\n... (+${keys.length-30} more)` : '');
+  document.getElementById('histPreview').innerHTML = `${histDB.length} test entries. ${histDB.length ? 'Latest: ' + new Date(histDB[0].time).toLocaleString() : ''}`;
+}
+
+function refreshYearFilter() {
+  const years = [...new Set(questions.map(q => q.year))].sort();
+  const fy = document.getElementById('filterYear');
+  const yf = document.getElementById('genYearFrom');
+  const yt = document.getElementById('genYearTo');
+  for (const sel of [fy, yf, yt]) {
+    const cur = sel.value;
+    const first = sel === fy ? '<option value="">All</option>' : `<option value="">${sel===yf?'From':'To'}</option>`;
+    sel.innerHTML = first + years.map(y => `<option value="${y}">${y}</option>`).join('');
+    sel.value = cur;
+  }
+}
+
+function refreshAll() {
+  refreshYearFilter();
+  renderStats();
+  renderBank();
+  refreshTagPreview();
+  if (!document.getElementById('tab-generate').classList.contains('hidden')) {
+    if (document.getElementById('genMode').value === 'manual') renderManualPick();
+  }
+}
+
+// ============================================================
+// EVENT WIRING
+// ============================================================
+document.querySelectorAll('.tab').forEach(t => {
+  t.onclick = () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+    document.getElementById('tab-' + t.dataset.tab).classList.remove('hidden');
+    if (t.dataset.tab === 'generate') {
+      const isManual = document.getElementById('genMode').value === 'manual';
+      document.getElementById('manualPickPanel').classList.toggle('hidden', !isManual);
+      if (isManual) renderManualPick();
+    } else if (t.dataset.tab === 'settings') {
+      refreshSavedFoldersList();
+    }
+  };
+});
+
+document.getElementById('btnLoad').onclick = loadFolder;
+
+['searchInput','filterPaper','filterTopic','filterYear','filterTZ','showImg'].forEach(id => {
+  document.getElementById(id).addEventListener('input', renderBank);
+  document.getElementById(id).addEventListener('change', renderBank);
+});
+
+document.getElementById('modalClose').onclick = closeModal;
+document.getElementById('modalSave').onclick = saveCurrent;
+document.getElementById('modalNext').onclick = () => navModal(1);
+document.getElementById('modalPrev').onclick = () => navModal(-1);
+document.getElementById('modalToggleMS').onclick = toggleMS;
+document.getElementById('modalBg').onclick = e => { if (e.target.id === 'modalBg') closeModal(); };
+
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('modalBg').classList.contains('show')) return;
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.key === 'Escape') closeModal();
+  else if (e.key === 'ArrowRight') navModal(1);
+  else if (e.key === 'ArrowLeft') navModal(-1);
+  else if (['1','2','3','4','5'].includes(e.key)) {
+    document.getElementById('modalTopic').value = e.key;
+  } else if (e.key.toLowerCase() === 's') {
+    e.preventDefault(); saveCurrent();
+  } else if (e.key.toLowerCase() === 'm') {
+    toggleMS();
+  }
+});
+
+document.getElementById('btnGenerate').onclick = generateTest;
+document.getElementById('btnPrint').onclick = () => window.print();
+document.getElementById('btnClear').onclick = () => {
+  document.getElementById('genOutput').classList.add('hidden');
+  document.getElementById('genOutput').innerHTML = '';
+  manualSelected.clear();
+  if (document.getElementById('genMode').value === 'manual') renderManualPick();
+};
+document.getElementById('genMode').onchange = e => {
+  const isManual = e.target.value === 'manual';
+  document.getElementById('manualPickPanel').classList.toggle('hidden', !isManual);
+  if (isManual) renderManualPick();
+};
+['genPaper','genTopics','genYearFrom','genYearTo'].forEach(id => {
+  document.getElementById(id).addEventListener('change', () => {
+    if (document.getElementById('genMode').value === 'manual') renderManualPick();
+  });
+});
+
+document.getElementById('btnExportTags').onclick = exportTags;
+document.getElementById('btnImportTags').onclick = importTags;
+document.getElementById('btnClearTags').onclick = clearTags;
+document.getElementById('btnExportHist').onclick = exportHist;
+document.getElementById('btnClearHist').onclick = clearHist;
+document.getElementById('btnClearFolderHandles').onclick = async () => {
+  if (confirm('Forget all saved folder shortcuts? You will need to select folders again next visit.')) {
+    await idbClear();
+    refreshSavedFoldersList();
+  }
+};
+
+document.getElementById('bulkPattern').oninput = bulkPreview;
+document.getElementById('btnBulkApply').onclick = bulkApply;
+
+document.getElementById('testDate').valueAsDate = new Date();
+
+// Init
+setApiBadge();
+updateLoadStatus();
+refreshAll();
+tryAutoRestore();
+refreshSavedFoldersList();
+</script>
+</body>
+</html>
