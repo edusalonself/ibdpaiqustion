@@ -325,7 +325,8 @@
       <button id="modalSave" class="success">💾 Save</button>
       <button id="modalNext" class="secondary">Next →</button>
       <button id="modalToggleMS" class="secondary">Show MS</button>
-      <span class="small">Shortcuts: <kbd>1</kbd>–<kbd>5</kbd> topic, <kbd>S</kbd> save, <kbd>←</kbd>/<kbd>→</kbd> nav</span>
+      <button id="modalPrint" class="secondary">🖨 Print / PDF</button>
+      <span class="small">Shortcuts: <kbd>1</kbd>–<kbd>5</kbd> topic, <kbd>S</kbd> save, <kbd>←</kbd>/<kbd>→</kbd> nav, <kbd>P</kbd> print</span>
     </div>
   </div>
 </div>
@@ -794,6 +795,76 @@ function saveCurrent() {
     note: document.getElementById('modalNote').value || null
   });
   refreshAll();
+  // Visual feedback so the user knows the save worked
+  const btn = document.getElementById('modalSave');
+  if (btn && !btn.dataset.busy) {
+    btn.dataset.busy = '1';
+    const orig = btn.textContent;
+    btn.textContent = '✓ Saved!';
+    btn.style.background = '#059669';
+    setTimeout(() => {
+      btn.textContent = orig;
+      btn.style.background = '';
+      delete btn.dataset.busy;
+    }, 900);
+  }
+}
+
+// ------------------------------------------------------------
+// PRINT / PDF for a single question (from the modal)
+// ------------------------------------------------------------
+function printSingleQuestion() {
+  if (currentModalIdx < 0) return;
+  const q = visibleQuestions[currentModalIdx];
+  const t = getTag(q.id);
+
+  const includeMS = confirm(`Print "${q.displayName}"?\n\nOK = Question + Mark Scheme\nCancel = Question only`);
+  // Note: user can press Cancel to skip MS; if they close the dialog we abort via a second confirm.
+  // Simplify: only two paths — with MS or without.
+
+  const qImgs = q.qFiles.map(f => `<img src="${blobUrlFor(f.name)}">`).join('');
+  const msImgs = includeMS ? q.msFiles.map(f => `<img src="${blobUrlFor(f.name)}">`).join('') : '';
+
+  const win = window.open('', '_blank');
+  if (!win) {
+    alert('Pop-up blocked. Please allow pop-ups for this site and try again.');
+    return;
+  }
+  const title = `${q.displayName} — ${t.marks || '?'} marks (Topic ${t.topic || '?'})`;
+  win.document.open();
+  win.document.write(
+`<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>${title}</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 20px; color: #222; }
+  h2 { font-size: 15px; margin: 8px 0 12px; padding-bottom: 4px; border-bottom: 1px solid #ccc; }
+  img { max-width: 100%; display: block; margin: 0 auto 12px; page-break-inside: avoid; }
+  .page-break { page-break-before: always; }
+  @page { margin: 15mm; }
+  @media print { body { margin: 0; } h2 { border: none; } }
+</style></head>
+<body>
+  <h2>${title}</h2>
+  ${qImgs}
+  ${msImgs ? `<div class="page-break"></div><h2>Mark Scheme — ${q.displayName}</h2>${msImgs}` : ''}
+  <script>
+    window.addEventListener('load', function() {
+      var imgs = document.querySelectorAll('img');
+      if (imgs.length === 0) { setTimeout(function(){ window.print(); }, 200); return; }
+      var loaded = 0;
+      function done() {
+        loaded++;
+        if (loaded === imgs.length) setTimeout(function(){ window.print(); }, 300);
+      }
+      imgs.forEach(function(img) {
+        if (img.complete) done();
+        else { img.onload = done; img.onerror = done; }
+      });
+    });
+  <\/script>
+</body></html>`
+  );
+  win.document.close();
 }
 function navModal(delta) {
   saveCurrent();
@@ -1085,6 +1156,7 @@ document.getElementById('modalSave').onclick = saveCurrent;
 document.getElementById('modalNext').onclick = () => navModal(1);
 document.getElementById('modalPrev').onclick = () => navModal(-1);
 document.getElementById('modalToggleMS').onclick = toggleMS;
+document.getElementById('modalPrint').onclick = printSingleQuestion;
 document.getElementById('modalBg').onclick = e => { if (e.target.id === 'modalBg') closeModal(); };
 
 document.addEventListener('keydown', e => {
@@ -1099,6 +1171,9 @@ document.addEventListener('keydown', e => {
     e.preventDefault(); saveCurrent();
   } else if (e.key.toLowerCase() === 'm') {
     toggleMS();
+  } else if (e.key.toLowerCase() === 'p') {
+    e.preventDefault();
+    printSingleQuestion();
   }
 });
 
