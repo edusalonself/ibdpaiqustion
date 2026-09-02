@@ -231,7 +231,25 @@
 
   <div id="manualPickPanel" class="panel hidden">
     <h2>Manual Selection</h2>
-    <div class="small">Click questions to add/remove from the test (filtered by topic/year/paper above).</div>
+
+    <div id="selectionTray" style="background:#eff6ff; border:2px solid var(--accent); border-radius:8px; padding:12px; margin-bottom:14px;">
+      <div class="row" style="justify-content: space-between; align-items: center;">
+        <div>
+          <strong>📋 Selection Tray</strong>
+          <span id="selectionCount" class="badge ok" style="margin-left: 8px;">0 selected</span>
+          <span id="selectionMarks" class="small" style="margin-left: 6px;"></span>
+        </div>
+        <div class="row">
+          <button id="btnGenPdfFromSelection" class="success">📄 Generate PDF from Selection</button>
+          <button id="btnClearSelection" class="secondary">Clear</button>
+        </div>
+      </div>
+      <div id="selectedList" style="margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap;">
+        <span class="small" id="selectedEmpty">No questions selected yet — click any question below to preview and add.</span>
+      </div>
+    </div>
+
+    <div class="small">Click any question to preview (question + mark scheme). Add to the tray above.</div>
     <div id="manualGrid" class="grid" style="margin-top:10px;"></div>
   </div>
 
@@ -326,7 +344,8 @@
       <button id="modalNext" class="secondary">Next →</button>
       <button id="modalToggleMS" class="secondary">Show MS</button>
       <button id="modalPrint" class="secondary">🖨 Print / PDF</button>
-      <span class="small">Shortcuts: <kbd>1</kbd>–<kbd>5</kbd> topic, <kbd>S</kbd> save, <kbd>←</kbd>/<kbd>→</kbd> nav, <kbd>P</kbd> print</span>
+      <button id="modalAddToSelection" class="hidden success">＋ Add to Selection</button>
+      <span class="small">Shortcuts: <kbd>1</kbd>–<kbd>5</kbd> topic, <kbd>S</kbd> save, <kbd>←</kbd>/<kbd>→</kbd> nav, <kbd>P</kbd> print, <kbd>A</kbd> add</span>
     </div>
   </div>
 </div>
@@ -360,6 +379,8 @@ let histDB = loadHistory();
 let currentModalIdx = -1;
 let visibleQuestions = [];
 let manualSelected = new Set();
+let modalContextList = [];      // list currently backing the modal (for prev/next)
+let currentModalIsManual = false; // true if opened from Manual Selection
 
 // ============================================================
 // IndexedDB helpers (for persisting folder handles)
@@ -738,7 +759,7 @@ function renderBank() {
   }
   grid.innerHTML = list.map((q, i) => qCardHtml(q, i, showImg, false)).join('');
   grid.querySelectorAll('.qcard').forEach(el => {
-    el.onclick = () => openModal(parseInt(el.dataset.idx));
+    el.onclick = () => openModal(visibleQuestions, parseInt(el.dataset.idx), false);
   });
 }
 
@@ -765,11 +786,15 @@ function qCardHtml(q, idx, showImg, manualMode) {
 // ============================================================
 // MODAL TAGGER
 // ============================================================
-function openModal(idx) {
+function openModal(list, idx, isManual = false) {
+  // Backwards compat: openModal(idx) still works with visibleQuestions
+  if (typeof list === 'number') { idx = list; list = visibleQuestions; isManual = false; }
+  modalContextList = list;
   currentModalIdx = idx;
-  const q = visibleQuestions[idx];
+  currentModalIsManual = isManual;
+  const q = list[idx];
   if (!q) return;
-  document.getElementById('modalTitle').textContent = q.displayName;
+  document.getElementById('modalTitle').textContent = q.displayName + (isManual ? ' — Preview' : '');
   const imgs = q.qFiles.map(f => `<img src="${blobUrlFor(f.name)}" alt="${f.name}">`).join('');
   document.getElementById('modalImgs').innerHTML = imgs;
   const t = getTag(q.id);
@@ -779,7 +804,42 @@ function openModal(idx) {
   document.getElementById('modalNote').value = t.note || '';
   document.getElementById('modalToggleMS').textContent = 'Show MS';
   document.getElementById('modalBg').classList.add('show');
+  updateAddButton();
+  // In manual mode, auto-append the MS below the question for easier previewing
+  if (isManual && q.msFiles.length) {
+    const ms = q.msFiles.map(f => `<img src="${blobUrlFor(f.name)}" class="ms-img">`).join('');
+    document.getElementById('modalImgs').innerHTML += '<hr><strong>Mark Scheme:</strong>' + ms;
+    document.getElementById('modalToggleMS').textContent = 'Hide MS';
+  }
   document.getElementById('modalMarks').focus();
+}
+
+function updateAddButton() {
+  const btn = document.getElementById('modalAddToSelection');
+  if (!currentModalIsManual) { btn.classList.add('hidden'); return; }
+  btn.classList.remove('hidden');
+  const q = modalContextList[currentModalIdx];
+  if (!q) return;
+  if (manualSelected.has(q.id)) {
+    btn.textContent = '✓ Selected — Remove';
+    btn.classList.remove('success');
+    btn.classList.add('danger');
+  } else {
+    btn.textContent = '＋ Add to Selection';
+    btn.classList.add('success');
+    btn.classList.remove('danger');
+  }
+}
+
+function toggleAddToSelection() {
+  if (currentModalIdx < 0) return;
+  const q = modalContextList[currentModalIdx];
+  if (!q) return;
+  if (manualSelected.has(q.id)) manualSelected.delete(q.id);
+  else manualSelected.add(q.id);
+  updateAddButton();
+  renderSelectionTray();
+  renderManualPick();
 }
 function closeModal() {
   document.getElementById('modalBg').classList.remove('show');
@@ -787,7 +847,8 @@ function closeModal() {
 }
 function saveCurrent() {
   if (currentModalIdx < 0) return;
-  const q = visibleQuestions[currentModalIdx];
+  const q = modalContextList[currentModalIdx];
+  if (!q) return;
   setTag(q.id, {
     topic: document.getElementById('modalTopic').value || null,
     marks: parseInt(document.getElementById('modalMarks').value) || null,
@@ -815,7 +876,8 @@ function saveCurrent() {
 // ------------------------------------------------------------
 function printSingleQuestion() {
   if (currentModalIdx < 0) return;
-  const q = visibleQuestions[currentModalIdx];
+  const q = modalContextList[currentModalIdx];
+  if (!q) return;
   const t = getTag(q.id);
 
   const includeMS = confirm(`Print "${q.displayName}"?\n\nOK = Question + Mark Scheme\nCancel = Question only`);
@@ -869,15 +931,16 @@ function printSingleQuestion() {
 function navModal(delta) {
   saveCurrent();
   const next = currentModalIdx + delta;
-  if (next >= 0 && next < visibleQuestions.length) {
-    openModal(next);
+  if (next >= 0 && next < modalContextList.length) {
+    openModal(modalContextList, next, currentModalIsManual);
   } else {
     closeModal();
   }
 }
 function toggleMS() {
   if (currentModalIdx < 0) return;
-  const q = visibleQuestions[currentModalIdx];
+  const q = modalContextList[currentModalIdx];
+  if (!q) return;
   const btn = document.getElementById('modalToggleMS');
   const isShown = btn.textContent === 'Hide MS';
   if (isShown) {
@@ -997,6 +1060,8 @@ function renderGenOutput(list, includeMS) {
   out.scrollIntoView({ behavior: 'smooth' });
 }
 
+let currentManualList = [];
+
 function renderManualPick() {
   const grid = document.getElementById('manualGrid');
   const fp = document.getElementById('genPaper').value;
@@ -1012,15 +1077,138 @@ function renderManualPick() {
     if (yearTo && q.year > yearTo) return false;
     return true;
   });
+  currentManualList = list;
   grid.innerHTML = list.map((q, i) => qCardHtml(q, i, true, true)).join('');
   grid.querySelectorAll('.qcard').forEach(el => {
-    el.onclick = () => {
-      const qid = el.dataset.qid;
-      if (manualSelected.has(qid)) manualSelected.delete(qid);
-      else manualSelected.add(qid);
+    el.onclick = () => openModal(currentManualList, parseInt(el.dataset.idx), true);
+  });
+  renderSelectionTray();
+}
+
+// ------------------------------------------------------------
+// SELECTION TRAY & MULTI-QUESTION PDF
+// ------------------------------------------------------------
+function renderSelectionTray() {
+  const list = document.getElementById('selectedList');
+  const count = document.getElementById('selectionCount');
+  const marksSpan = document.getElementById('selectionMarks');
+  if (!list) return;
+
+  const selected = [...manualSelected]
+    .map(id => questions.find(q => q.id === id))
+    .filter(Boolean);
+  count.textContent = `${selected.length} selected`;
+  let totalMarks = 0;
+  selected.forEach(q => totalMarks += (getTag(q.id).marks || 0));
+  marksSpan.textContent = totalMarks ? `• ${totalMarks} marks total` : '';
+
+  if (selected.length === 0) {
+    list.innerHTML = `<span class="small" id="selectedEmpty">No questions selected yet — click any question below to preview and add.</span>`;
+    return;
+  }
+  list.innerHTML = selected.map(q => {
+    const t = getTag(q.id);
+    return `<span class="folder-tag" style="background:#dbeafe;">
+      <strong>${escapeHtml(q.displayName)}</strong>
+      <span class="pill" style="background:var(--t${t.topic||0}); color:#fff;">T${t.topic||'?'} ${t.marks||'?'}m</span>
+      <span class="x" data-qid="${escapeHtml(q.id)}" title="Remove">×</span>
+    </span>`;
+  }).join('');
+  list.querySelectorAll('.x').forEach(x => {
+    x.onclick = (e) => {
+      e.stopPropagation();
+      manualSelected.delete(x.dataset.qid);
+      renderSelectionTray();
       renderManualPick();
     };
   });
+}
+
+function generateFromSelection() {
+  const selected = [...manualSelected]
+    .map(id => questions.find(q => q.id === id))
+    .filter(Boolean);
+  if (selected.length === 0) {
+    alert('Selection is empty. Click questions below to add them to the tray first.');
+    return;
+  }
+  const sortBy = document.getElementById('genSort').value;
+  const sorted = sortQuestions(selected, sortBy);
+
+  const title = document.getElementById('testTitle').value || 'IB Math AI SL — Practice Test';
+  const date = document.getElementById('testDate').value || new Date().toISOString().slice(0,10);
+  let totalMarks = 0;
+  sorted.forEach(q => totalMarks += (getTag(q.id).marks || 0));
+
+  const qBookletTitle = escapeHtml(title);
+  let qBooklet = `<div class="cover">
+    <h1>${qBookletTitle}</h1>
+    <p class="cover-meta">Date: ${escapeHtml(date)}<br>Total marks: <strong>${totalMarks}</strong><br>Number of questions: <strong>${sorted.length}</strong></p>
+    <p class="cover-note">Answer all questions. Full working must be shown to receive marks.</p>
+  </div>`;
+  sorted.forEach((q, i) => {
+    const t = getTag(q.id);
+    qBooklet += `<div class="qbox">
+      <h3>Question ${i+1}. [Maximum mark: ${t.marks || '?'}]</h3>
+      ${q.qFiles.map(f => `<img src="${blobUrlFor(f.name)}">`).join('')}
+    </div>`;
+  });
+
+  let msBooklet = `<div class="cover">
+    <h1>Mark Scheme</h1>
+    <p class="cover-meta">${qBookletTitle}<br>Date: ${escapeHtml(date)}<br>${sorted.length} questions • ${totalMarks} marks</p>
+  </div>`;
+  sorted.forEach((q, i) => {
+    msBooklet += `<div class="qbox">
+      <h3>Question ${i+1} — Mark Scheme <span style="font-weight:normal;font-size:12px;color:#666;">(${escapeHtml(q.displayName)})</span></h3>
+      ${q.msFiles.length ? q.msFiles.map(f => `<img src="${blobUrlFor(f.name)}">`).join('') : '<em style="color:#888;">(no mark scheme file available)</em>'}
+    </div>`;
+  });
+
+  const win = window.open('', '_blank');
+  if (!win) {
+    alert('Pop-up blocked. Please allow pop-ups for this site and try again.');
+    return;
+  }
+  win.document.open();
+  win.document.write(
+`<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>${qBookletTitle}</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", sans-serif; margin: 20px; color: #222; }
+  .cover { text-align: center; padding: 120px 40px; page-break-after: always; }
+  .cover h1 { font-size: 26px; margin: 0 0 30px; letter-spacing: 0.5px; }
+  .cover-meta { font-size: 14px; line-height: 2; }
+  .cover-note { font-size: 12px; color:#666; margin-top: 40px; font-style: italic; }
+  .qbox { page-break-inside: avoid; margin-bottom: 25px; padding-bottom: 15px; }
+  .qbox h3 { font-size: 14px; margin: 10px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #ccc; }
+  img { max-width: 100%; display: block; margin: 0 auto 10px; page-break-inside: avoid; }
+  .booklet-break { page-break-before: always; }
+  @page { margin: 15mm; }
+  @media print { body { margin: 0; } .qbox h3 { border-color: #999; } }
+</style></head>
+<body>
+  ${qBooklet}
+  <div class="booklet-break"></div>
+  ${msBooklet}
+  <script>
+    window.addEventListener('load', function() {
+      var imgs = document.querySelectorAll('img');
+      if (imgs.length === 0) { setTimeout(function(){ window.print(); }, 200); return; }
+      var loaded = 0;
+      function done() {
+        loaded++;
+        if (loaded === imgs.length) setTimeout(function(){ window.print(); }, 500);
+      }
+      imgs.forEach(function(img) {
+        if (img.complete) done();
+        else { img.onload = done; img.onerror = done; }
+      });
+    });
+  <\/script>
+</body></html>`
+  );
+  win.document.close();
 }
 
 // ============================================================
@@ -1157,7 +1345,18 @@ document.getElementById('modalNext').onclick = () => navModal(1);
 document.getElementById('modalPrev').onclick = () => navModal(-1);
 document.getElementById('modalToggleMS').onclick = toggleMS;
 document.getElementById('modalPrint').onclick = printSingleQuestion;
+document.getElementById('modalAddToSelection').onclick = toggleAddToSelection;
 document.getElementById('modalBg').onclick = e => { if (e.target.id === 'modalBg') closeModal(); };
+
+document.getElementById('btnGenPdfFromSelection').onclick = generateFromSelection;
+document.getElementById('btnClearSelection').onclick = () => {
+  if (manualSelected.size === 0) return;
+  if (confirm(`Clear all ${manualSelected.size} selected question(s)?`)) {
+    manualSelected.clear();
+    renderSelectionTray();
+    renderManualPick();
+  }
+};
 
 document.addEventListener('keydown', e => {
   if (!document.getElementById('modalBg').classList.contains('show')) return;
@@ -1174,6 +1373,9 @@ document.addEventListener('keydown', e => {
   } else if (e.key.toLowerCase() === 'p') {
     e.preventDefault();
     printSingleQuestion();
+  } else if (e.key.toLowerCase() === 'a' && currentModalIsManual) {
+    e.preventDefault();
+    toggleAddToSelection();
   }
 });
 
